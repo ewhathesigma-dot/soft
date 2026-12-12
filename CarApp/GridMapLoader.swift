@@ -133,7 +133,7 @@ final class GridMapLoader {
         
         if dynamic {
             let body = SCNPhysicsBody(type: .dynamic, shape: shape)
-            body.mass = max(size.x * size.y * size.z * 25.0, 5.0)
+            body.mass = CGFloat(max(size.x * size.y * size.z * 25.0, 5.0))
             body.friction = 0.75
             body.restitution = 0.15
             node.physicsBody = body
