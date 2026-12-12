@@ -23,6 +23,7 @@ final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let beamNode = SCNNode()
     private var solver: CarSolver!
     private var lastTime: TimeInterval = 0
+    private let gridMap = GridMapLoader()
     @Published var status = "Loading…"
 
     /// Resource names (without .json) for each car the app can show.
@@ -37,6 +38,7 @@ final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(beamNode)
         addGround()
         addCamera()
+        gridMap.loadPhysicalGridMap(into: scene)
         load(resource: "car_data")
     }
 

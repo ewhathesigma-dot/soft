@@ -9,6 +9,7 @@ brakes, drivetrain and doors as a node-and-beam model and runs it with the plane
 - `CarSolver.swift`: beam solver (spring, damping, yield, break, floor).
 - `CarView.swift`: SceneKit view and per-frame physics step.
 - `CarApp.swift`: SwiftUI entry point with status text and a reset button.
+- `GridMapLoader.swift`: places GridMap props (or a fallback ramp and cubes) in the scene. Uses SceneKit physics, so the car solver does not collide with them yet.
 
 ## Xcode setup
 1. New project: iOS App, SwiftUI, name `G16Car` (not `CarApp`, which clashes with the Swift struct).
