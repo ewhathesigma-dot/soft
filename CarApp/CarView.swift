@@ -1,0 +1,87 @@
+import SwiftUI
+import SceneKit
+
+struct CarView: UIViewRepresentable {
+    let model: CarModel
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView()
+        view.scene = model.scene
+        view.allowsCameraControl = true
+        view.backgroundColor = .black
+        view.delegate = model
+        view.isPlaying = true
+        view.preferredFramesPerSecond = 60
+        return view
+    }
+
+    func updateUIView(_ uiView: SCNView, context: Context) {}
+}
+
+final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
+    let scene = SCNScene()
+    private let beamNode = SCNNode()
+    private var solver: CarSolver!
+    private var lastTime: TimeInterval = 0
+    @Published var status = "Loading…"
+
+    override init() {
+        super.init()
+        scene.rootNode.addChildNode(beamNode)
+        addGround()
+        addCamera()
+        load()
+    }
+
+    private func load() {
+        guard let url = Bundle.main.url(forResource: "car_data", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let car = try? JSONDecoder().decode(CarData.self, from: data) else {
+            status = "car_data.json missing or unreadable"
+            return
+        }
+        solver = CarSolver(data: car)
+        status = "\(car.nodes.count) nodes, \(car.beams.count) beams, \(car.substeps) substeps"
+    }
+
+    func reset() {
+        solver?.reset()
+        lastTime = 0
+    }
+
+    private func addGround() {
+        let plane = SCNFloor()
+        plane.reflectivity = 0.1
+        plane.firstMaterial?.diffuse.contents = UIColor.darkGray
+        scene.rootNode.addChildNode(SCNNode(geometry: plane))
+    }
+
+    private func addCamera() {
+        let cam = SCNCamera()
+        cam.zFar = 500
+        let node = SCNNode()
+        node.camera = cam
+        node.position = SCNVector3(0, 2.5, 8)
+        node.look(at: SCNVector3(0, 0.8, 0))
+        scene.rootNode.addChildNode(node)
+    }
+
+    // Called by SceneKit every frame.
+    func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        guard let solver = solver else { return }
+        let dt: Float = lastTime == 0 ? 1.0 / 60.0 : Float(min(time - lastTime, 1.0 / 30.0))
+        lastTime = time
+        solver.step(dt: dt)
+        drawBeams(solver)
+    }
+
+    private func drawBeams(_ solver: CarSolver) {
+        let pts = solver.pos
+        let idx = solver.livingBeamIndices()
+        let vertices = pts.map { SCNVector3($0.x, $0.y, $0.z) }
+        let source = SCNGeometrySource(vertices: vertices)
+        let element = SCNGeometryElement(indices: idx, primitiveType: .line)
+        beamNode.geometry = SCNGeometry(sources: [source], elements: [element])
+        beamNode.geometry?.firstMaterial?.diffuse.contents = UIColor.systemTeal
+    }
+}
