@@ -11,7 +11,7 @@ brakes, drivetrain and doors as a node-and-beam model and runs it with the plane
 - `CarApp.swift`: SwiftUI entry point with status text and a reset button.
 
 ## Xcode setup
-1. New project: iOS App, SwiftUI, name `CarApp`.
+1. New project: iOS App, SwiftUI, name `G16Car` (not `CarApp`, which clashes with the Swift struct).
 2. Drag all four files in this folder into the project. Tick "Copy items if needed".
 3. Make sure `car_data.json` and `car_data_m4.json` are in the app target (File Inspector, Target Membership).
 4. Run on an iPhone. Use the G16/M4 picker at the top to switch cars. Drag to orbit the camera.
