@@ -1,0 +1,36 @@
+name: Build Car IPA
+on:
+  push:
+    branches: [car-app-ios]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and package
+        run: |
+          mkdir -p Payload/G16Car.app
+          cd CarApp
+          xcrun -sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios15.0 \
+            CarApp.swift CarView.swift CarSolver.swift GridMapLoader.swift \
+            -o ../Payload/G16Car.app/G16Car
+          cp Info.plist car_data.json car_data_m4.json ../Payload/G16Car.app/
+          cd ..
+          zip -r G16Car.ipa Payload
+      - name: Verify IPA
+        run: |
+          unzip -tq G16Car.ipa
+          plutil -lint Payload/G16Car.app/Info.plist
+          file Payload/G16Car.app/G16Car
+      - uses: actions/upload-artifact@v4
+        with:
+          name: G16Car
+          path: G16Car.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "car-v1.0.${{ github.run_number }}" G16Car.ipa --target "${{ github.sha }}" --title "G16 Car 1.0.${{ github.run_number }}" --notes "Unsigned IPA: sign and install with AltStore, SideStore or Sideloadly. Not yet tested on a device."
