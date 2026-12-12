@@ -51,6 +51,7 @@ final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
             return
         }
         solver = CarSolver(data: car)
+        solver.obstacles = propBoxes()
         lastTime = 0
         selectedLabel = CarModel.cars.first { $0.resource == resource }?.label ?? resource
         status = "\(selectedLabel): \(car.nodes.count) nodes, \(car.beams.count) beams, \(car.substeps) substeps"
@@ -59,6 +60,33 @@ final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
     func reset() {
         solver?.reset()
         lastTime = 0
+    }
+
+    /// One oriented box per geometry node in the GridMap props, in world space.
+    private func propBoxes() -> [OBB] {
+        var boxes: [OBB] = []
+        func collect(_ node: SCNNode) {
+            if node.geometry != nil {
+                let t = node.simdWorldTransform
+                let c0 = SIMD3<Float>(t.columns.0.x, t.columns.0.y, t.columns.0.z)
+                let c1 = SIMD3<Float>(t.columns.1.x, t.columns.1.y, t.columns.1.z)
+                let c2 = SIMD3<Float>(t.columns.2.x, t.columns.2.y, t.columns.2.z)
+                let s0 = simd_length(c0), s1 = simd_length(c1), s2 = simd_length(c2)
+                if s0 > 0 && s1 > 0 && s2 > 0 {
+                    let (mn, mx) = node.boundingBox
+                    let lc = SIMD3<Float>(Float(mn.x + mx.x) / 2, Float(mn.y + mx.y) / 2, Float(mn.z + mx.z) / 2)
+                    let lh = SIMD3<Float>(Float(mx.x - mn.x) / 2, Float(mx.y - mn.y) / 2, Float(mx.z - mn.z) / 2)
+                    let origin = SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z)
+                    let center = origin + c0 * lc.x + c1 * lc.y + c2 * lc.z
+                    boxes.append(OBB(center: center,
+                                     axes: [c0 / s0, c1 / s1, c2 / s2],
+                                     half: lh * SIMD3<Float>(s0, s1, s2)))
+                }
+            }
+            for child in node.childNodes { collect(child) }
+        }
+        for obj in gridMap.objects { collect(obj.node) }
+        return boxes
     }
 
     private func addGround() {

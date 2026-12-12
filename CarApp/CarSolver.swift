@@ -10,7 +10,16 @@ struct CarData: Decodable {
     let substeps: Int
 }
 
+/// Oriented box used for prop collision: centre, three unit axes, half-sizes along each axis.
+struct OBB {
+    let center: SIMD3<Float>
+    let axes: [SIMD3<Float>]
+    let half: SIMD3<Float>
+}
+
 final class CarSolver {
+    /// Static boxes the car's nodes cannot pass through.
+    var obstacles: [OBB] = []
     private(set) var pos: [SIMD3<Float>] = []
     private var vel: [SIMD3<Float>] = []
     private var mass: [Float] = []
@@ -87,6 +96,33 @@ final class CarSolver {
                 vel[i].x *= 0.9
                 vel[i].z *= 0.9
             }
+            for ob in obstacles {
+                collide(&pos[i], &vel[i], with: ob)
+            }
+        }
+    }
+
+    /// Push a point out of an oriented box along the axis of least penetration,
+    /// and remove the velocity going into the surface.
+    private func collide(_ p: inout SIMD3<Float>, _ v: inout SIMD3<Float>, with box: OBB) {
+        let d = p - box.center
+        let local = SIMD3<Float>(simd_dot(d, box.axes[0]), simd_dot(d, box.axes[1]), simd_dot(d, box.axes[2]))
+        let pen = box.half - SIMD3<Float>(abs(local.x), abs(local.y), abs(local.z))
+        // Outside the box on any axis: no contact.
+        if pen.x <= 0 || pen.y <= 0 || pen.z <= 0 { return }
+
+        var axis = 0
+        if pen.y < pen[axis] { axis = 1 }
+        if pen.z < pen[axis] { axis = 2 }
+        let sign: Float = local[axis] >= 0 ? 1 : -1
+        let n = box.axes[axis] * sign
+
+        p += n * pen[axis]
+        let vn = simd_dot(v, n)
+        if vn < 0 {
+            // Bounce a little, and slow the sliding motion along the surface.
+            v -= n * vn * 1.2
+            v *= 0.97
         }
     }
 
