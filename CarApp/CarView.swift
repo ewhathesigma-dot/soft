@@ -25,23 +25,33 @@ final class CarModel: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private var lastTime: TimeInterval = 0
     @Published var status = "Loading…"
 
+    /// Resource names (without .json) for each car the app can show.
+    static let cars: [(label: String, resource: String)] = [
+        ("G16", "car_data"),
+        ("M4", "car_data_m4"),
+    ]
+    @Published var selectedLabel = "G16"
+
     override init() {
         super.init()
         scene.rootNode.addChildNode(beamNode)
         addGround()
         addCamera()
-        load()
+        load(resource: "car_data")
     }
 
-    private func load() {
-        guard let url = Bundle.main.url(forResource: "car_data", withExtension: "json"),
+    /// Switch to another car by its resource name.
+    func load(resource: String) {
+        guard let url = Bundle.main.url(forResource: resource, withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let car = try? JSONDecoder().decode(CarData.self, from: data) else {
-            status = "car_data.json missing or unreadable"
+            status = "\(resource).json missing or unreadable"
             return
         }
         solver = CarSolver(data: car)
-        status = "\(car.nodes.count) nodes, \(car.beams.count) beams, \(car.substeps) substeps"
+        lastTime = 0
+        selectedLabel = CarModel.cars.first { $0.resource == resource }?.label ?? resource
+        status = "\(selectedLabel): \(car.nodes.count) nodes, \(car.beams.count) beams, \(car.substeps) substeps"
     }
 
     func reset() {

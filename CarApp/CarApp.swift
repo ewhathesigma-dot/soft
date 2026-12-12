@@ -12,6 +12,19 @@ struct CarApp: App {
                     Text(model.status)
                         .font(.footnote.monospacedDigit().bold())
                         .foregroundColor(.white)
+                    Picker("Car", selection: Binding(
+                        get: { model.selectedLabel },
+                        set: { label in
+                            if let car = CarModel.cars.first(where: { $0.label == label }) {
+                                model.load(resource: car.resource)
+                            }
+                        })) {
+                        ForEach(CarModel.cars, id: \.label) { car in
+                            Text(car.label).tag(car.label)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 200)
                     Button("Reset car") { model.reset() }
                         .buttonStyle(.borderedProminent)
                 }
